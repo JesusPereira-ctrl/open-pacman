@@ -172,9 +172,55 @@ function movePenGhost(game, g) {
 	g.y += d.y * g.speed;
 }
 
+// Elige entre las direcciones posibles (sin giro de 180, salvo callejon)
+// la que mas reduce la distancia Manhattan hasta (tx,ty).
+function bestToward(grid, g, tx, ty) {
+	const options = Object.keys(DIRS).filter(
+		(dir) => dir !== OPPOSITE[g.dir] && canMove(grid, g.x, g.y, dir, 'ghost'),
+	);
+	const choices = options.length ? options : ['' + OPPOSITE[g.dir]];
+
+	let best = choices[0];
+	let bestDist = Infinity;
+	for (const dir of choices) {
+		const d = DIRS[dir];
+		const dist = Math.abs(g.x + d.x - tx) + Math.abs(g.y + d.y - ty);
+		if (dist < bestDist) {
+			bestDist = dist;
+			best = dir;
+		}
+	}
+	return best;
+}
+
+// Saliendo de la pen: dirigirse a EXIT_TARGET (13,11) por distancia
+// Manhattan y, al llegar (y <= 11, ya fuera de la puerta), pasar a 'free'.
+function moveExitingGhost(game, g) {
+	const grid = game.grid;
+
+	if (aligned(g.x) && aligned(g.y)) {
+		g.x = Math.round(g.x);
+		g.y = Math.round(g.y);
+		if (g.y <= 11) {
+			g.state = 'free'; // salio por la puerta; ya aplica su comportamiento
+			return;
+		}
+		g.dir = bestToward(grid, g, EXIT_TARGET.x, EXIT_TARGET.y);
+		if (!canMove(grid, g.x, g.y, g.dir, 'ghost')) return;
+	}
+
+	const d = DIRS[g.dir];
+	g.x += d.x * g.speed;
+	g.y += d.y * g.speed;
+}
+
 function moveGhost(game, g) {
 	if (g.state === 'pen') {
 		movePenGhost(game, g);
+		return;
+	}
+	if (g.state === 'exiting') {
+		moveExitingGhost(game, g);
 		return;
 	}
 
