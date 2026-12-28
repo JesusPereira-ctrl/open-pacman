@@ -121,35 +121,71 @@ function movePacman(game) {
 	wrapTunnel(p, width);
 }
 
-function decideGhost(game, g) {
-	const grid = game.grid;
-	const p = game.pacman;
-
+// Direcciones posibles desde la celda del fantasma (sin giro de 180;
+// en callejon sin salida se permite el contrario).
+function ghostChoices(grid, g) {
 	const options = Object.keys(DIRS).filter(
 		(dir) => dir !== OPPOSITE[g.dir] && canMove(grid, g.x, g.y, dir, 'ghost'),
 	);
-	// Sin salida (callejon): permitir el giro de 180.
-	const choices = options.length ? options : ['' + OPPOSITE[g.dir]];
+	return options.length ? options : ['' + OPPOSITE[g.dir]];
+}
 
-	if (g.kind === 'hunter') {
-		const px = Math.round(p.x);
-		const py = Math.round(p.y);
-		let best = choices[0];
-		let bestDist = Infinity;
-		for (const dir of choices) {
-			const d = DIRS[dir];
-			const nx = g.x + d.x;
-			const ny = g.y + d.y;
-			const dist = Math.abs(nx - px) + Math.abs(ny - py);
-			if (dist < bestDist) {
-				bestDist = dist;
-				best = dir;
-			}
+// Elige entre las direcciones posibles (sin giro de 180, salvo callejon)
+// la que mas reduce la distancia Manhattan hasta (tx,ty).
+function bestToward(grid, g, tx, ty) {
+	const choices = ghostChoices(grid, g);
+
+	let best = choices[0];
+	let bestDist = Infinity;
+	for (const dir of choices) {
+		const d = DIRS[dir];
+		const dist = Math.abs(g.x + d.x - tx) + Math.abs(g.y + d.y - ty);
+		if (dist < bestDist) {
+			bestDist = dist;
+			best = dir;
 		}
-		g.dir = best;
-	} else {
-		g.dir = choices[Math.floor(Math.random() * choices.length)];
 	}
+	return best;
+}
+
+function decideGhost(game, g) {
+	const grid = game.grid;
+	const p = game.pacman;
+	const px = Math.round(p.x);
+	const py = Math.round(p.y);
+
+	// 'random': direccion al azar entre las posibles, sin mirar a Pac-Man.
+	if (g.kind === 'random') {
+		const choices = ghostChoices(grid, g);
+		g.dir = choices[Math.floor(Math.random() * choices.length)];
+		return;
+	}
+
+	// Objetivo por kind:
+	//   hunter   -> Pac-Man (el agresivo)
+	//   ambusher -> punto AMBUSH_LEAD celdas por delante de Pac-Man
+	//   patrol   -> Pac-Man si esta cerca; si no, PATROL_CORNER
+	let tx = px;
+	let ty = py;
+	switch (g.kind) {
+		case 'ambusher': {
+			const d = DIRS[p.dir];
+			tx = px + d.x * AMBUSH_LEAD;
+			ty = py + d.y * AMBUSH_LEAD;
+			break;
+		}
+		case 'patrol': {
+			const dist = Math.abs(px - g.x) + Math.abs(py - g.y);
+			if (dist >= PATROL_CHASE_RANGE) {
+				tx = PATROL_CORNER.x;
+				ty = PATROL_CORNER.y;
+			}
+			break;
+		}
+		default:
+			break; // 'hunter' y 'patrol' persiguen a Pac-Man
+	}
+	g.dir = bestToward(grid, g, tx, ty);
 }
 
 // Espera en la pen: rebotar horizontalmente entre las columnas 11 y 16
@@ -170,27 +206,6 @@ function movePenGhost(game, g) {
 	const d = DIRS[g.dir];
 	g.x += d.x * g.speed;
 	g.y += d.y * g.speed;
-}
-
-// Elige entre las direcciones posibles (sin giro de 180, salvo callejon)
-// la que mas reduce la distancia Manhattan hasta (tx,ty).
-function bestToward(grid, g, tx, ty) {
-	const options = Object.keys(DIRS).filter(
-		(dir) => dir !== OPPOSITE[g.dir] && canMove(grid, g.x, g.y, dir, 'ghost'),
-	);
-	const choices = options.length ? options : ['' + OPPOSITE[g.dir]];
-
-	let best = choices[0];
-	let bestDist = Infinity;
-	for (const dir of choices) {
-		const d = DIRS[dir];
-		const dist = Math.abs(g.x + d.x - tx) + Math.abs(g.y + d.y - ty);
-		if (dist < bestDist) {
-			bestDist = dist;
-			best = dir;
-		}
-	}
-	return best;
 }
 
 // Saliendo de la pen: dirigirse a EXIT_TARGET (13,11) por distancia
