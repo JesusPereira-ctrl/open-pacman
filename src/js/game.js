@@ -255,6 +255,8 @@ function moveGhost(game, g) {
 	wrapTunnel(g, width);
 }
 
+// Tras morir: los 4 fantasmas vuelven a la pen (state 'pen', rebotando de
+// lado a lado) y la cola de liberacion vuelve a empezar.
 function resetPositions(game) {
 	const p = game.pacman;
 	p.x = PACMAN_START.x;
@@ -265,7 +267,10 @@ function resetPositions(game) {
 		g.x = GHOST_STARTS[i].x;
 		g.y = GHOST_STARTS[i].y;
 		g.dir = 'up';
+		g.state = 'pen';
+		g.waitDir = 'right';
 	});
+	game.release = { next: 0, frames: 0 };
 }
 
 function collides(a, b) {
