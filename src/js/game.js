@@ -152,6 +152,26 @@ function decideGhost(game, g) {
 	}
 }
 
+// Espera en la pen: rebotar horizontalmente entre las columnas 11 y 16
+// sin llamar a decideGhost (el fantasma no decide nada mientras espera).
+function movePenGhost(game, g) {
+	const grid = game.grid;
+
+	if (aligned(g.x) && aligned(g.y)) {
+		g.x = Math.round(g.x);
+		g.y = Math.round(g.y);
+		// Rebotar contra las paredes laterales de la pen.
+		if (!canMove(grid, g.x, g.y, g.waitDir, 'ghost')) {
+			g.waitDir = OPPOSITE[g.waitDir];
+		}
+		g.dir = g.waitDir;
+	}
+
+	const d = DIRS[g.dir];
+	g.x += d.x * g.speed;
+	g.y += d.y * g.speed;
+}
+
 function moveGhost(game, g) {
 	if (g.state === 'pen') {
 		movePenGhost(game, g);
