@@ -13,6 +13,13 @@ const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEED = 0.1;    // 1/10 celda/frame
 
+// Constantes de comportamiento de los fantasmas (SPEC 01)
+const RELEASE_FRAMES = 90; // 1.5 s a 60 fps
+const AMBUSH_LEAD = 4; // celdas por delante para ambusher
+const PATROL_CHASE_RANGE = 8; // rango de persecución de patrol
+const PATROL_CORNER = { x: 26, y: 1 }; // esquina de patrol
+const EXIT_TARGET = { x: 13, y: 11 }; // celda sobre la puerta de la pen
+
 // Crea una partida nueva. Copia MAZE (pristino) a game.grid para poder comer
 // dots sin destruir el original, y reiniciar.
 function createGame() {
@@ -42,7 +49,11 @@ function createGame() {
       dir: 'up',
       speed: GHOST_SPEED,
       kind: g.kind,
+      state: 'pen', // 'pen' | 'exiting' | 'free'
+      waitDir: 'right', // rebote horizontal mientras espera en la pen
     } ) ),
+    // Liberación desde la pen: índice del siguiente kind en salir + contador
+    release: { next: 0, frames: 0 },
   };
 }
 
