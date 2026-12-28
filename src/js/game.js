@@ -186,7 +186,21 @@ function collides( a, b ) {
   return Math.abs( a.x - b.x ) < 0.5 && Math.abs( a.y - b.y ) < 0.5;
 }
 
+// Cada RELEASE_FRAMES libera el siguiente fantasma en orden
+// hunter -> ambusher -> patrol -> random (orden de game.ghosts).
+function updateRelease( game ) {
+  const r = game.release;
+  if ( r.next >= game.ghosts.length ) return;
+  r.frames++;
+  if ( r.frames >= RELEASE_FRAMES ) {
+    r.frames = 0;
+    game.ghosts[ r.next ].state = 'exiting';
+    r.next++;
+  }
+}
+
 function update( game ) {
+  updateRelease( game );
   movePacman( game );
   game.ghosts.forEach( ( g ) => moveGhost( game, g ) );
 
