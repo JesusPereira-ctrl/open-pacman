@@ -124,6 +124,13 @@ function movePacman(game) {
 			game.score += 10;
 			game.dotsRemaining--;
 		}
+		// Comer power pellet: inicia el modo asustado sin tocar dotsRemaining.
+		if (grid[p.y][p.x] === 4) {
+			grid[p.y][p.x] = 0;
+			game.score += POWER_PELLET_SCORE;
+			game.fright.frames = FRIGHT_FRAMES;
+			game.fright.chain = 0;
+		}
 		// Si no puede seguir, se detiene en la celda.
 		if (!canMove(grid, p.x, p.y, p.dir, 'pacman')) return;
 	}
