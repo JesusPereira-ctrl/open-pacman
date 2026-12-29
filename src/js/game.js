@@ -13,6 +13,12 @@ const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEED = 0.1; // 1/10 celda/frame
 
+// Constantes de power pellets y modo asustado (SPEC 02)
+const POWER_PELLET_SCORE = 50;
+const FRIGHT_FRAMES = 360; // 6 s a 60 fps
+const GHOST_FRIGHT_SPEED = 0.05; // mitad de GHOST_SPEED
+const GHOST_CHAIN_SCORES = [200, 400, 800, 1600];
+
 // Constantes de comportamiento de los fantasmas (SPEC 01)
 const RELEASE_FRAMES = 90; // 1.5 s a 60 fps
 const AMBUSH_LEAD = 4; // celdas por delante para ambusher
@@ -54,7 +60,14 @@ function createGame() {
 		})),
 		// Liberación desde la pen: índice del siguiente kind en salir + contador
 		release: { next: 0, frames: 0 },
+		// Modo asustado: frames restantes + índice de la cadena (0..3)
+		fright: { frames: 0, chain: 0 },
 	};
+}
+
+// El estado asustado se deriva del contador global y del estado del fantasma.
+function isFrightened(game, g) {
+	return game.fright.frames > 0 && g.state !== 'pen';
 }
 
 function aligned(v) {
