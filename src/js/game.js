@@ -168,6 +168,24 @@ function bestToward(grid, g, tx, ty) {
 	return best;
 }
 
+// Elige entre las direcciones posibles la que mas aumenta la distancia
+// Manhattan hasta (tx,ty); en empate gana la primera de ghostChoices.
+function bestAway(grid, g, tx, ty) {
+	const choices = ghostChoices(grid, g);
+
+	let best = choices[0];
+	let bestDist = -1;
+	for (const dir of choices) {
+		const d = DIRS[dir];
+		const dist = Math.abs(g.x + d.x - tx) + Math.abs(g.y + d.y - ty);
+		if (dist > bestDist) {
+			bestDist = dist;
+			best = dir;
+		}
+	}
+	return best;
+}
+
 function decideGhost(game, g) {
 	const grid = game.grid;
 	const p = game.pacman;
@@ -244,9 +262,10 @@ function moveExitingGhost(game, g) {
 		if (!canMove(grid, g.x, g.y, g.dir, 'ghost')) return;
 	}
 
+	const speed = isFrightened(game, g) ? GHOST_FRIGHT_SPEED : g.speed;
 	const d = DIRS[g.dir];
-	g.x += d.x * g.speed;
-	g.y += d.y * g.speed;
+	g.x += d.x * speed;
+	g.y += d.y * speed;
 }
 
 function moveGhost(game, g) {
@@ -265,13 +284,19 @@ function moveGhost(game, g) {
 	if (aligned(g.x) && aligned(g.y)) {
 		g.x = Math.round(g.x);
 		g.y = Math.round(g.y);
-		decideGhost(game, g);
+		if (isFrightened(game, g)) {
+			const p = game.pacman;
+			g.dir = bestAway(grid, g, Math.round(p.x), Math.round(p.y));
+		} else {
+			decideGhost(game, g);
+		}
 		if (!canMove(grid, g.x, g.y, g.dir, 'ghost')) return;
 	}
 
+	const speed = isFrightened(game, g) ? GHOST_FRIGHT_SPEED : g.speed;
 	const d = DIRS[g.dir];
-	g.x += d.x * g.speed;
-	g.y += d.y * g.speed;
+	g.x += d.x * speed;
+	g.y += d.y * speed;
 	wrapTunnel(g, width);
 }
 
