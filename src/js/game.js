@@ -291,6 +291,7 @@ function resetPositions(game) {
 		g.waitDir = 'right';
 	});
 	game.release = { next: 0, frames: 0 };
+	game.fright = { frames: 0, chain: 0 };
 }
 
 function collides(a, b) {
@@ -311,6 +312,11 @@ function updateRelease(game) {
 }
 
 function update(game) {
+	// Cuenta atras del modo asustado; al agotarse se reinicia la cadena.
+	if (game.fright.frames > 0) {
+		game.fright.frames--;
+		if (game.fright.frames === 0) game.fright.chain = 0;
+	}
 	updateRelease(game);
 	movePacman(game);
 	game.ghosts.forEach((g) => moveGhost(game, g));
