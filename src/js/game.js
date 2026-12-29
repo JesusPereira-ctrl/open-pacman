@@ -13,6 +13,12 @@ const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
 const PACMAN_SPEED = 0.125; // 1/8 celda/frame -> alinea cada 8 frames
 const GHOST_SPEED = 0.1; // 1/10 celda/frame
 
+// Constantes de power pellets y modo asustado (SPEC 02)
+const POWER_PELLET_SCORE = 50;
+const FRIGHT_FRAMES = 360; // 6 s a 60 fps
+const GHOST_FRIGHT_SPEED = 0.05; // mitad de GHOST_SPEED
+const GHOST_CHAIN_SCORES = [200, 400, 800, 1600];
+
 // Constantes de comportamiento de los fantasmas (SPEC 01)
 const RELEASE_FRAMES = 90; // 1.5 s a 60 fps
 const AMBUSH_LEAD = 4; // celdas por delante para ambusher
@@ -54,7 +60,14 @@ function createGame() {
 		})),
 		// Liberación desde la pen: índice del siguiente kind en salir + contador
 		release: { next: 0, frames: 0 },
+		// Modo asustado: frames restantes + índice de la cadena (0..3)
+		fright: { frames: 0, chain: 0 },
 	};
+}
+
+// El estado asustado se deriva del contador global y del estado del fantasma.
+function isFrightened(game, g) {
+	return game.fright.frames > 0 && g.state !== 'pen';
 }
 
 function aligned(v) {
@@ -111,6 +124,13 @@ function movePacman(game) {
 			game.score += 10;
 			game.dotsRemaining--;
 		}
+		// Comer power pellet: inicia el modo asustado sin tocar dotsRemaining.
+		if (grid[p.y][p.x] === 4) {
+			grid[p.y][p.x] = 0;
+			game.score += POWER_PELLET_SCORE;
+			game.fright.frames = FRIGHT_FRAMES;
+			game.fright.chain = 0;
+		}
 		// Si no puede seguir, se detiene en la celda.
 		if (!canMove(grid, p.x, p.y, p.dir, 'pacman')) return;
 	}
@@ -141,6 +161,24 @@ function bestToward(grid, g, tx, ty) {
 		const d = DIRS[dir];
 		const dist = Math.abs(g.x + d.x - tx) + Math.abs(g.y + d.y - ty);
 		if (dist < bestDist) {
+			bestDist = dist;
+			best = dir;
+		}
+	}
+	return best;
+}
+
+// Elige entre las direcciones posibles la que mas aumenta la distancia
+// Manhattan hasta (tx,ty); en empate gana la primera de ghostChoices.
+function bestAway(grid, g, tx, ty) {
+	const choices = ghostChoices(grid, g);
+
+	let best = choices[0];
+	let bestDist = -1;
+	for (const dir of choices) {
+		const d = DIRS[dir];
+		const dist = Math.abs(g.x + d.x - tx) + Math.abs(g.y + d.y - ty);
+		if (dist > bestDist) {
 			bestDist = dist;
 			best = dir;
 		}
@@ -224,9 +262,10 @@ function moveExitingGhost(game, g) {
 		if (!canMove(grid, g.x, g.y, g.dir, 'ghost')) return;
 	}
 
+	const speed = isFrightened(game, g) ? GHOST_FRIGHT_SPEED : g.speed;
 	const d = DIRS[g.dir];
-	g.x += d.x * g.speed;
-	g.y += d.y * g.speed;
+	g.x += d.x * speed;
+	g.y += d.y * speed;
 }
 
 function moveGhost(game, g) {
@@ -245,13 +284,19 @@ function moveGhost(game, g) {
 	if (aligned(g.x) && aligned(g.y)) {
 		g.x = Math.round(g.x);
 		g.y = Math.round(g.y);
-		decideGhost(game, g);
+		if (isFrightened(game, g)) {
+			const p = game.pacman;
+			g.dir = bestAway(grid, g, Math.round(p.x), Math.round(p.y));
+		} else {
+			decideGhost(game, g);
+		}
 		if (!canMove(grid, g.x, g.y, g.dir, 'ghost')) return;
 	}
 
+	const speed = isFrightened(game, g) ? GHOST_FRIGHT_SPEED : g.speed;
 	const d = DIRS[g.dir];
-	g.x += d.x * g.speed;
-	g.y += d.y * g.speed;
+	g.x += d.x * speed;
+	g.y += d.y * speed;
 	wrapTunnel(g, width);
 }
 
@@ -271,6 +316,7 @@ function resetPositions(game) {
 		g.waitDir = 'right';
 	});
 	game.release = { next: 0, frames: 0 };
+	game.fright = { frames: 0, chain: 0 };
 }
 
 function collides(a, b) {
@@ -291,11 +337,18 @@ function updateRelease(game) {
 }
 
 function update(game) {
+	// Cuenta atras del modo asustado; al agotarse se reinicia la cadena.
+	if (game.fright.frames > 0) {
+		game.fright.frames--;
+		if (game.fright.frames === 0) game.fright.chain = 0;
+	}
 	updateRelease(game);
 	movePacman(game);
 	game.ghosts.forEach((g) => moveGhost(game, g));
 
+	// Primera pasada: fantasmas no asustados (quitan vidas).
 	for (const g of game.ghosts) {
+		if (isFrightened(game, g)) continue;
 		if (collides(game.pacman, g)) {
 			game.lives--;
 			if (game.lives <= 0) {
@@ -305,6 +358,22 @@ function update(game) {
 			resetPositions(game);
 			break;
 		}
+	}
+
+	// Segunda pasada: fantasmas asustados (se comen por cadena).
+	for (let i = 0; i < game.ghosts.length; i++) {
+		const g = game.ghosts[i];
+		if (!isFrightened(game, g)) continue;
+		if (!collides(game.pacman, g)) continue;
+		game.score += GHOST_CHAIN_SCORES[game.fright.chain];
+		if (game.fright.chain < GHOST_CHAIN_SCORES.length - 1) {
+			game.fright.chain++;
+		}
+		g.x = GHOST_STARTS[i].x;
+		g.y = GHOST_STARTS[i].y;
+		g.dir = 'up';
+		g.state = 'exiting';
+		g.waitDir = 'right';
 	}
 
 	if (game.dotsRemaining <= 0) game.state = 'won';
