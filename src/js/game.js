@@ -346,7 +346,9 @@ function update(game) {
 	movePacman(game);
 	game.ghosts.forEach((g) => moveGhost(game, g));
 
+	// Primera pasada: fantasmas no asustados (quitan vidas).
 	for (const g of game.ghosts) {
+		if (isFrightened(game, g)) continue;
 		if (collides(game.pacman, g)) {
 			game.lives--;
 			if (game.lives <= 0) {
@@ -356,6 +358,22 @@ function update(game) {
 			resetPositions(game);
 			break;
 		}
+	}
+
+	// Segunda pasada: fantasmas asustados (se comen por cadena).
+	for (let i = 0; i < game.ghosts.length; i++) {
+		const g = game.ghosts[i];
+		if (!isFrightened(game, g)) continue;
+		if (!collides(game.pacman, g)) continue;
+		game.score += GHOST_CHAIN_SCORES[game.fright.chain];
+		if (game.fright.chain < GHOST_CHAIN_SCORES.length - 1) {
+			game.fright.chain++;
+		}
+		g.x = GHOST_STARTS[i].x;
+		g.y = GHOST_STARTS[i].y;
+		g.dir = 'up';
+		g.state = 'exiting';
+		g.waitDir = 'right';
 	}
 
 	if (game.dotsRemaining <= 0) game.state = 'won';
